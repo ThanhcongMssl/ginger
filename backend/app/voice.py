@@ -28,13 +28,15 @@ TTS_URL = "https://tts-rt.soniox.com/tts"
 # Gợi ý cho Soniox STT: "Gừng" làm tên riêng hiếm gặp, gặp tiếng ồn thì hay bị nghe thành
 # "Dừng", "Rừng", "Hương", "Gương" ("Gừng ơi" → "Dừng ngay"). Đo bằng câu TTS trộn ồn: không
 # gợi ý sai 4/6 câu có "Gừng", có gợi ý đúng 6/6; "dừng lại", "đừng", "rừng", "mừng" vẫn đúng.
+# "Dừa" là tên con mèo của người dùng (thêm sau, chưa đo).
 STT_CONTEXT = {
     "general": [
         {"key": "domain", "value": "trợ lý ảo giọng nói"},
         {"key": "assistant_name", "value": "Gừng"},
+        {"key": "user_cat_name", "value": "Dừa"},
     ],
-    "text": "Người dùng nói chuyện với trợ lý ảo tên là Gừng, hay gọi: Gừng ơi.",
-    "terms": ["Gừng", "Gừng ơi"],
+    "text": "Người dùng nói chuyện với trợ lý ảo tên là Gừng, hay gọi: Gừng ơi. Người dùng có con mèo tên là Dừa.",
+    "terms": ["Gừng", "Gừng ơi", "Dừa", "mèo Dừa"],
 }
 
 
