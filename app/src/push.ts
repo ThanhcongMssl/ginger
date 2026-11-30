@@ -16,6 +16,20 @@ export function setVoiceActive(active: boolean): void {
 }
 
 /**
+ * Gọi `cb` mỗi khi có thông báo tới lúc app đang mở (vd. việc nền xong, kết quả đã nằm trong cuộc
+ * trò chuyện). Trả về hàm huỷ. Web, Expo Go hay build chưa có expo-notifications thì không làm gì.
+ */
+export function onPushReceived(cb: () => void): () => void {
+  if (Platform.OS === 'web' || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return () => {};
+  try {
+    const sub = notifications().addNotificationReceivedListener(() => cb());
+    return () => sub.remove();
+  } catch {
+    return () => {};
+  }
+}
+
+/**
  * Xin quyền thông báo và gửi Expo push token lên backend (backend/app/push.py). Việc Gừng làm nền
  * (trình duyệt, sửa code) xong mà app đang tắt thì có thông báo; chạm vào là app mở và Gừng đọc kết quả.
  */
@@ -24,7 +38,7 @@ export async function setupPush(): Promise<void> {
   if (Platform.OS === 'web' || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return;
   try {
     const N = notifications();
-    // Đang mở app mà không trò chuyện (vd. chế độ gõ chữ, chưa tự hiện kết quả) thì vẫn hiện banner.
+    // Đang mở app mà không trò chuyện (vd. chế độ gõ chữ: kết quả cũng tự hiện trong khung chat) thì vẫn hiện banner.
     N.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: !voiceActive,

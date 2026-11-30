@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Platform,
   Pressable,
   ScrollView,
@@ -21,8 +22,12 @@ import { conversation } from './conversation';
 import { friendlyError } from './errors';
 import { GingerPlant } from './GingerPlant';
 import { KeyboardSpace } from './keyboard';
+import { onPushReceived } from './push';
 import { SettingsButton } from './Settings';
 import { C, HeaderButton, Logo, MicIcon, SendIcon, styles as ui } from './ui';
+
+// Hỏi lại tin của cuộc đang mở mỗi chừng này ms, để kết quả việc nền hiện ra khi thông báo không tới.
+const REFRESH_MS = 10_000;
 
 export default function ChatScreen({ onVoiceMode }: { onVoiceMode: () => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -45,12 +50,42 @@ export default function ChatScreen({ onVoiceMode }: { onVoiceMode: () => void })
       .finally(() => setLoading(false));
   }, []);
 
+  // Việc nền (sửa code, trình duyệt) xong thì backend ghi kết quả vào cuộc trò chuyện: tải lại để nó hiện
+  // trong khung chat, không chỉ ở thông báo. Tải khi có thông báo tới, khi quay lại app, và hỏi định kỳ
+  // (phòng khi thông báo không tới, vd. bản web). Đang gửi thì để sau khi gửi xong.
+  const sendingRef = useRef(false);
+  const refresh = useCallback(() => {
+    const id = conversation.current;
+    if (!id || sendingRef.current) return;
+    getMessages(id)
+      .then((fresh) => {
+        if (sendingRef.current || conversation.current !== id) return;
+        setMessages((m) => {
+          const a = m[m.length - 1];
+          const b = fresh[fresh.length - 1];
+          return m.length === fresh.length && a?.content === b?.content ? m : fresh;
+        });
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    const offPush = onPushReceived(() => setTimeout(refresh, 500));
+    const appState = AppState.addEventListener('change', (st) => st === 'active' && refresh());
+    const timer = setInterval(() => AppState.currentState === 'active' && refresh(), REFRESH_MS);
+    return () => {
+      offPush();
+      appState.remove();
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || sending) return;
     setInput('');
     setError(null);
     setSending(true);
+    sendingRef.current = true;
     setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: '' }]);
     // Ghép từng đoạn chữ vào tin cuối (tin của Ginger đang viết dở).
     const appendToLast = (delta: string) =>
@@ -76,6 +111,7 @@ export default function ChatScreen({ onVoiceMode }: { onVoiceMode: () => void })
       setInput(text);
     } finally {
       abort.current = null;
+      sendingRef.current = false;
       setSending(false);
     }
   }, [input, sending]);

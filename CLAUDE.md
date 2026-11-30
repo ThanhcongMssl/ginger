@@ -51,7 +51,8 @@ App mobile trợ lý ảo dựa trên AI:
   Ảnh chụp trang bỏ link, cắt ở 20.000 ký tự, chỉ giữ nguyên 2 kết quả gần nhất (VnExpress ~127k ký tự gốc).
   Tên trang hay bị STT nghe sai: Gừng và trình duyệt đều được dặn đoán trang thật. Đo (client giả bằng giọng):
   tra phim đang chiếu 10–20s, ~25–45 nghìn token (phần lớn đọc từ cache); điền form + hỏi + gửi ~16s.
-  Chế độ gõ chữ chưa tự hiện kết quả (mở lại chat mới thấy). Sửa browser.py thì `systemctl --user restart ginger-browser`.
+  Chế độ gõ chữ tự tải lại tin của cuộc đang mở khi có thông báo tới, khi quay lại app và mỗi 10s
+  (`refresh` trong ChatScreen.tsx), nên kết quả việc nền hiện trong khung chat (chưa thử trên iPhone). Sửa browser.py thì `systemctl --user restart ginger-browser`.
 - Gừng tự sửa mã nguồn (`backend/app/dev.py`): client tool `dev_task` (new / approve / revise / cancel), chỉ tài
   khoản trong `DEV_USER_IDS` (`backend/.env`) mới có tool này. Worker `ginger-dev` (systemd, `python -m app.dev`) clone
   repo ra `~/.local/share/ginger-dev/wt/<id>` (nhánh `gung/<id>`) rồi chạy `claude -p` (Claude Code, model `opus`,
