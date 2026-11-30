@@ -166,11 +166,12 @@ def is_echo(heard: str, said: str, final: bool) -> bool:
         # mà Ginger không vừa nói: cho qua ngay để Ginger dừng nhanh.
         if all(w in _STOP_WORDS for w in words) and not any(w in ref for w in words):
             return False
-        # Bản tạm: chờ thêm (ngắt lời chậm hơn một nhịp, còn hơn để Ginger tự ngắt lời mình).
-        # Bản chốt một âm tiết: tiếng vọng bị nghe sai hẳn ("dời" → "Rơi", "Thăng" → "Tham").
-        if not final or len(words) == 1:
+        # Một âm tiết (tạm hay chốt): chưa phân biệt được, tiếng vọng hay bị nghe sai hẳn
+        # ("dời" → "Rơi", "Thăng" → "Tham"), nên chờ thêm.
+        if len(words) == 1:
             return True
-        # Hai âm tiết: vọng nếu từng âm tiết là chữ Ginger vừa nói, hoặc phần đầu của chữ đó
+        # Hai âm tiết (cả bản tạm, để ngắt lời ngay từ chữ thứ hai thay vì chờ chữ thứ ba):
+        # vọng nếu từng âm tiết là chữ Ginger vừa nói, hoặc phần đầu của chữ đó
         # (STT hay cắt cụt tiếng vọng: "Vùng" → "Vù").
         return all(any(_same(w, r) or r.startswith(w) for r in ref) for w in words)
     return _common_in_order(words, ref) / len(words) >= ECHO_MATCH
@@ -362,10 +363,11 @@ async def entrypoint(ctx: JobContext) -> None:
             "preemptive_generation": {"enabled": False},
             # Ngắt lời bằng VAD ngay trên server. Chế độ "adaptive" (mặc định) gửi audio lên
             # LiveKit Cloud để mô hình quyết định, từ VN hay bị quá thời gian → trễ vài giây.
-            # Tiếng "ừ", "à" ngắn hơn min_duration không tính là ngắt lời. VAD dễ nhầm tiếng ồn
-            # là giọng nói (Ginger dừng rồi 2s sau đọc tiếp), nên phải chờ STT nghe ra ít nhất
-            # 1 chữ mới ngắt; app đã tự hạ giọng Ginger trong lúc chờ (app/src/ducking.ts).
-            "interruption": {"mode": "vad", "min_duration": 0.4, "min_words": 1},
+            # VAD dễ nhầm tiếng ồn là giọng nói (Ginger dừng rồi 2s sau đọc tiếp), nên phải chờ
+            # STT nghe ra ít nhất 1 chữ mới ngắt; app đã tự hạ giọng Ginger trong lúc chờ
+            # (app/src/ducking.ts). Chữ đó còn qua bộ lọc tiếng vọng (is_echo: "ừ", "à" lẻ bị bỏ),
+            # nên min_duration chỉ cần ngắn: Soniox thường ra chữ đầu sau ~0,3s.
+            "interruption": {"mode": "vad", "min_duration": 0.3, "min_words": 1},
         },
         user_away_timeout=AWAY_TIMEOUT_SEC,
         # Giữ mặc định aec_warmup_duration=3s: chỉ áp dụng MỘT lần mỗi phiên, tính từ câu trả lời

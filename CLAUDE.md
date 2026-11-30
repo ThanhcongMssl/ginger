@@ -168,8 +168,8 @@ Log `Claude usage: ...` để kiểm tra cache read/write.
       Token không đóng gói vào bản web: `TokenGate` hỏi một lần, lưu localStorage.
       Đã test trọn vòng bằng Chromium headless (micro giả từ file wav): hỏi → trả lời.
       HTTPS qua `tailscale serve` trên Windows. Anh đã dùng trên iPhone: ngắt lời bằng giọng OK.
-- Ngắt lời mượt (`src/ducking.ts`): micro to hơn 3× ồn nền (ồn nền đo liên tục) trong 200ms
-  là app hạ giọng Ginger xuống 25% trong ~0,2s; thôi nói 0,8s thì to lại. Server chỉ ngắt
+- Ngắt lời mượt (`src/ducking.ts`): micro to hơn 3× ồn nền (ồn nền đo liên tục) trong 150ms
+  là app hạ giọng Ginger xuống 12% trong ~0,1s (trước: 200ms, 25%); thôi nói 0,8s thì to lại. Server chỉ ngắt
   khi STT nghe ra ≥1 chữ (`min_words: 1`, để tiếng ồn không làm Ginger dừng rồi đọc tiếp);
   đo bằng Chromium + file ồn: ồn/lạch cạch không ngắt, nói chen trong ồn thì ngắt sau ~2s.
   Web cần `webAudioMix` (Safari iOS bỏ qua audio.volume) với AudioContext tạo ngay lúc chạm mic;
@@ -182,7 +182,9 @@ Log `Claude usage: ...` để kiểm tra cache read/write.
   triệt hết, STT vẫn nghe ra lời Ginger (sai dấu, cụt chữ, số đọc thành chữ số) rồi Ginger tự
   ngắt lời mình. Đoạn STT bắt đầu lúc Ginger đang nói (hoặc ≤1s sau) bị bỏ nếu ≥60% âm tiết
   (bỏ dấu) trùng theo đúng thứ tự (LCS) với câu Ginger vừa nói. Một âm tiết lẻ lúc đó cũng bỏ,
-  trừ lời ngắt quen ("thôi", "dừng", "khoan"); bản tạm 1–2 âm tiết thì chờ thêm. Đánh đổi:
+  trừ lời ngắt quen ("thôi", "dừng", "khoan"); bản tạm 1 âm tiết thì chờ thêm, bản tạm 2 âm tiết
+  không phải chữ Ginger vừa nói thì ngắt luôn (trước chờ đủ 3 âm tiết, ngắt lời chậm thấy rõ).
+  VAD `min_duration` 0,3s (từ 0,4s), vẫn cần STT nghe ra ≥1 chữ. Chưa đo lại bằng client giả. Đánh đổi:
   "ừ", "có" nói ngay trong 1s sau khi Ginger dứt lời bị bỏ qua. Đo bằng client giả trộn 30%
   giọng Ginger ngược vào micro: Ginger nói liền 70s không tự ngắt (trước đó tự ngắt sau vài
   giây), chen "Thôi dừng lại" vẫn dừng.

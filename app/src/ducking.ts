@@ -12,13 +12,13 @@ const FLOOR_RISE = 0.005;
 const FLOOR_WARMUP_MS = 1500;
 const FLOOR_RISE_WARMUP = 0.1;
 // Nói liên tục chừng này mới hạ giọng Ginger (bỏ qua tiếng lạch cạch ngắn).
-const ATTACK_MS = 200;
+const ATTACK_MS = 150;
 // Im chừng này thì coi như anh đã thôi nói, giọng Ginger to trở lại.
 const RELEASE_MS = 800;
 // Khoảng lặng giữa các âm tiết ngắn hơn mức này vẫn tính là đang nói.
 const GAP_MS = 120;
-const DUCK_VOLUME = 0.25;
-const FADE_DOWN_MS = 220;
+const DUCK_VOLUME = 0.12;
+const FADE_DOWN_MS = 120;
 const FADE_UP_MS = 400;
 const TICK_MS = 20;
 
