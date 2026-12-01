@@ -118,3 +118,21 @@ CREATE TABLE IF NOT EXISTS push_tokens (
 );
 ALTER TABLE browser_tasks ADD COLUMN IF NOT EXISTS pushed_at TIMESTAMPTZ;
 ALTER TABLE dev_tasks ADD COLUMN IF NOT EXISTS pushed_at TIMESTAMPTZ;
+
+-- Việc nhờ AI mã nguồn mở trên máy (app/local_ai.py, worker ginger-local): tải trang rồi tóm tắt / trích.
+CREATE TABLE IF NOT EXISTS local_tasks (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conversation_id  UUID REFERENCES conversations(id) ON DELETE SET NULL,
+    url              TEXT NOT NULL,
+    instruction      TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'queued'
+                     CHECK (status IN ('queued', 'running', 'done', 'failed', 'cancelled')),
+    progress         TEXT,
+    result           TEXT,
+    announced        BOOLEAN NOT NULL DEFAULT false,
+    pushed_at        TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at      TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS local_tasks_user_idx ON local_tasks (user_id, created_at DESC);

@@ -1,4 +1,4 @@
-"""Thông báo đẩy khi việc chạy nền (trình duyệt, sửa code) có kết quả.
+"""Thông báo đẩy khi việc chạy nền (trình duyệt, sửa code, Coco) có kết quả.
 
 Mọi kết quả đều gửi qua Expo Push tới mọi máy của tài khoản, kể cả khi agent đã đọc lên: server không biết
 chắc anh còn trong app (iOS treo app ngay khi ra nền, LiveKit còn thấy micro thêm tới ~20s; log 21/11 đọc
@@ -22,7 +22,7 @@ RECEIPT_DELAY_SEC = 15  # Expo cần vài giây mới có biên nhận từ APNs
 GRACE_SEC = 1
 MAX_AGE = "10 minutes"  # backend khởi động lại thì không gửi bù kết quả cũ hơn
 POLL_SEC = 3
-TABLES = ("browser_tasks", "dev_tasks")
+TABLES = ("browser_tasks", "dev_tasks", "local_tasks")
 MAX_BODY = 300
 
 

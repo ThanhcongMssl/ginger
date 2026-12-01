@@ -35,5 +35,31 @@ services:
       - --timeout-navigation=30000
     ports:
       - "127.0.0.1:8931:8931"
+  # AI mã nguồn mở chạy trên máy (app/local_ai.py): đọc, tóm tắt, trích thông tin trang web cho việc không
+  # gấp. GPU chỉ 4 GB (Windows giữ ~1,3 GB) nên chỉ vừa model ~1,7B. Không có xác thực: chỉ mở 127.0.0.1.
+  ollama:
+    image: ollama/ollama:0.40.16
+    restart: unless-stopped
+    environment:
+      # Xong việc 1 phút thì nhả VRAM/RAM, không giữ model khi rảnh.
+      OLLAMA_KEEP_ALIVE: 1m
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_FLASH_ATTENTION: 1
+      # KV cache 8-bit: ngữ cảnh 8k đỡ chừng nửa VRAM, để model nằm trọn trên GPU.
+      OLLAMA_KV_CACHE_TYPE: q8_0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
 volumes:
   pgdata:
+  ollama:
+    name: ollama  # model đã tải (vài GB), giữ qua các lần tạo lại container

@@ -74,6 +74,20 @@ App mobile trợ lý ảo dựa trên AI:
   git bundle. Kết quả đọc lên trong 2 giờ. Đo: câu hỏi về code ~15s, sửa một dòng ~18s, áp dụng (gộp + khởi động
   lại + kiểm tra) ~21s. Đã thử: repo đang sửa dở trùng file thì từ chối gộp; cố ý làm worker trình duyệt chết lúc
   khởi động thì sau ~57s tự quay về bản cũ (dịch vụ phải chạy liền 12s cùng PID mới tính là lên).
+- Coco, AI phụ tá chạy trên máy để thử nghiệm (`backend/app/local_ai.py`): client tool `local_ai_task` (new / cancel;
+  url + instruction) cho Coco (Qwen) tải một trang web rồi tóm tắt / trích thông tin, chạy nền, báo kết quả như trình duyệt (đọc lên + thông báo
+  đẩy, bảng `local_tasks`). Gừng chỉ dùng khi anh nhờ "Coco" (hay AI trên máy / AI ở nhà) hoặc dặn việc không gấp; "Coco" có trong gợi ý STT, chưa đo.
+  Ollama là container `ollama` trong docker-compose (GPU, 127.0.0.1:11434, nhả model sau 1 phút rảnh, KV cache q8_0);
+  worker `ginger-local` (systemd, `python -m app.local_ai`), mỗi lần một việc. Model `qwen3:4b-instruct`
+  (`LOCAL_MODEL`): GTX 1650 4 GB, Windows giữ ~1 GB nên chạy 81% GPU. Đo: tóm tắt bài báo 12–25s; trang 65 nghìn
+  ký tự đọc 6 phần rồi trả lời 0,5–4 phút; Wikipedia, bài báo trả lời đúng. Đã thử và loại: `qwen3:4b` (luôn suy nghĩ
+  bằng tiếng Anh, chậm gấp 5), `qwen3:1.7b` (nhanh nhưng sai khi so nhiều bài), Ollama 0.12 (nửa model rơi xuống CPU).
+  Tải trang: httpx trước (chặn IP nội bộ từng chặng chuyển hướng); bị chặn bot (Wikipedia nhận ra httpx qua TLS),
+  lỗi mạng hay trang dựng bằng JS thì mở bằng container `browser` (lấy HTML phần chính, cắt 400 nghìn ký tự vì MCP
+  giới hạn 1 MB). Qwen viết số thành chữ thì hay sai ("một nghìn năm năm trăm") nên dặn giữ chữ số.
+  Sửa local_ai.py thì `systemctl --user restart ginger-local`.
+  `stream_reply` chạy mọi khối tool_use, không chỉ khi `stop_reason == "tool_use"`: API có lúc trả end_turn mà vẫn kèm
+  tool_use (đo 2/6 lượt giao việc trong cùng cuộc), bỏ qua là Gừng nói "Gừng làm đây" mà việc không được giao.
 - Việc chạy nền và cuộc gọi: Gừng đang làm việc được giao thì im lặng cũng chưa kết thúc phiên (`_end_when_idle` trong
   agent.py: trình duyệt tối đa 7 phút, sửa code 25 phút), đọc xong kết quả mới tính 20s im lặng như thường.
   Thông báo đẩy (`backend/app/push.py`, chạy trong lifespan backend): mọi kết quả đều gửi qua Expo Push tới mọi máy
@@ -198,7 +212,7 @@ Log `Claude usage: ...` để kiểm tra cache read/write.
   Soniox hay nghe "Gừng" thành "Dừng", "Rừng", "Hương", "Gương" (log thật: "Gương ơi", "Hương
   đang làm gì"; "Gừng ơi" trộn ồn → "Dừng ngay"). Đo bằng câu TTS trộn ồn: không gợi ý sai 4/6
   câu có "Gừng", có gợi ý đúng 6/6; "dừng lại", "đừng", "rừng", "mừng", "Hương" vẫn đúng, chỉ
-  "Gương ơi" thành "Gừng ơi". Có thêm "Dừa" (tên con mèo của anh) vào gợi ý, chưa đo.
+  "Gương ơi" thành "Gừng ơi". Có thêm "Dừa" (tên con mèo của anh) và "Coco" (AI phụ tá) vào gợi ý, chưa đo.
 - Bắt đầu nhanh (web): agent vào phòng mất 3–5s (kết nối từ WSL tới LiveKit India South, đo
   bằng script riêng vẫn 3–4s; gọi agent bằng API dispatch còn chậm hơn ~2s nên không dùng).
   Bản web bật `preConnectBuffer`: micro thu ngay khi kết nối, app hiện "đang nghe" sau ~1s,

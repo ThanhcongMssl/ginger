@@ -41,7 +41,7 @@ from livekit.agents import (
 from livekit import rtc
 from livekit.plugins import krisp, silero, soniox
 
-from . import accounts, browser, chat_models, dev, memory
+from . import accounts, browser, chat_models, dev, local_ai, memory
 from .config import settings
 from .db import init_db
 from .llm import FALLBACK_REPLY, stream_reply
@@ -60,6 +60,8 @@ ANNOUNCE_POLL_SEC = 2
 BROWSER_WAIT_MAX_SEC = 420
 # Sửa code lâu hơn (Claude Code tối đa 20 phút + áp dụng). Giữ phiên chỉ tốn phút STT lúc im (rẻ).
 DEV_WAIT_MAX_SEC = 1500
+# Coco, AI trên máy (local_ai.py), tối đa 10 phút một việc.
+LOCAL_WAIT_MAX_SEC = 660
 CONFIRM_HEARD_SEC = 6  # đọc xong kết quả mà anh còn trong phòng chừng này mới tính là đã nghe
 
 # Lọc tiếng vọng: khử vọng trên điện thoại không triệt hết, STT vẫn nghe ra lời Ginger
@@ -415,7 +417,7 @@ async def entrypoint(ctx: JobContext) -> None:
         async def busy() -> bool:
             if not _user_here():  # anh đã rời app: kết quả đi bằng thông báo đẩy (push.py)
                 return False
-            for mod, limit in ((browser, BROWSER_WAIT_MAX_SEC), (dev, DEV_WAIT_MAX_SEC)):
+            for mod, limit in ((browser, BROWSER_WAIT_MAX_SEC), (dev, DEV_WAIT_MAX_SEC), (local_ai, LOCAL_WAIT_MAX_SEC)):
                 if time.monotonic() - t0 < limit and (
                     await mod.has_active(user_id) or await mod.pending_announcements(user_id)
                 ):
@@ -483,7 +485,7 @@ async def entrypoint(ctx: JobContext) -> None:
             if not _user_here():
                 continue
             try:
-                for mod in (browser, dev):  # trình duyệt, sửa code
+                for mod in (browser, dev, local_ai):  # trình duyệt, sửa code, Coco
                     for t in await mod.pending_announcements(user_id):
                         await mod.mark_announced(t["id"])
                         log.info("Đọc kết quả %s: %r", mod.__name__, t["result"])

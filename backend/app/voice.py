@@ -34,9 +34,10 @@ STT_CONTEXT = {
         {"key": "domain", "value": "trợ lý ảo giọng nói"},
         {"key": "assistant_name", "value": "Gừng"},
         {"key": "user_cat_name", "value": "Dừa"},
+        {"key": "helper_ai_name", "value": "Coco"},
     ],
-    "text": "Người dùng nói chuyện với trợ lý ảo tên là Gừng, hay gọi: Gừng ơi. Người dùng có con mèo tên là Dừa.",
-    "terms": ["Gừng", "Gừng ơi", "Dừa", "mèo Dừa"],
+    "text": "Người dùng nói chuyện với trợ lý ảo tên là Gừng, hay gọi: Gừng ơi. Người dùng có con mèo tên là Dừa. Gừng có AI phụ tá tên là Coco.",
+    "terms": ["Gừng", "Gừng ơi", "Dừa", "mèo Dừa", "Coco", "nhờ Coco"],
 }
 
 

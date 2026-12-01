@@ -13,3 +13,4 @@ livekit-agents[soniox,silero]~=1.8
 livekit-plugins-krisp~=0.4
 livekit-api~=1.2
 mcp>=2.3
+trafilatura>=2.0

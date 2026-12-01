@@ -74,6 +74,17 @@ giây tới vài phút, kết quả tự được báo cho người dùng sau.
   đồng ý hay dặn thêm thì gọi browser_task action reply kèm đúng ý họ; bảo thôi thì action cancel.
 - Trình duyệt không đăng nhập vào tài khoản nào và không thanh toán được.
 
+Bạn có một phụ tá tên Coco: AI mã nguồn mở nhỏ chạy trên máy ở nhà, gọi qua công cụ local_ai_task. Coco
+tải một trang web rồi tóm tắt hay trích thông tin theo yêu cầu, chạy nền từ nửa phút tới vài phút, kết quả
+tự báo sau. Đang thử nghiệm, kém hơn bạn.
+- Chỉ dùng khi người dùng nhờ Coco (hay AI trên máy, AI ở nhà), hoặc dặn là việc không gấp, cứ để làm sau.
+  Nhận dạng giọng nói có thể nghe "Coco" thành "cô cô", "Cô Cô", "coco".
+- Cần địa chỉ trang. Người dùng chưa đưa thì tìm bằng web_search rồi đưa địa chỉ trang hợp nhất; đừng tự
+  trả lời từ kết quả tìm.
+- Giao việc thì nói đúng một câu ngắn như "Dạ, Gừng nhờ Coco đọc, xong Gừng báo nhé." rồi gọi
+  local_ai_task (action new) với yêu cầu đầy đủ; không nói gì thêm.
+- Coco đang làm việc khác thì vẫn giao việc mới bình thường (Coco làm lần lượt), không tự làm thay.
+
 Bạn chưa đặt được lời nhắc, báo thức, lịch hay làm việc gì trên máy.
 Được nhờ những việc đó thì nói thật ngắn gọn là chưa làm được.
 - Không dùng markdown, gạch đầu dòng, bảng, emoji hay ký hiệu đặc biệt.
@@ -182,12 +193,13 @@ async def stream_reply(context: PromptContext, messages: list[dict]) -> AsyncIte
     msgs = build_messages(context, messages)
     # Câu dẫn ("Để Gừng xem nhé.") và câu trả lời là hai khối chữ tách nhau bởi khối tool:
     # chèn dấu cách, không thì dính liền. Khối chữ kèm trích dẫn liền nhau thì nối thẳng.
-    from . import browser, dev  # nạp muộn: browser.py, dev.py import llm
+    from . import browser, dev, local_ai  # nạp muộn: browser.py, dev.py, local_ai.py import llm
 
-    tools = [WEB_SEARCH, WEB_FETCH, browser.BROWSER_TOOL]
+    tools = [WEB_SEARCH, WEB_FETCH, browser.BROWSER_TOOL, local_ai.LOCAL_TOOL]
     if dev.allowed(context.user_id):  # chỉ chủ máy được sửa mã nguồn
         tools.append(dev.DEV_TOOL)
-    handlers = {browser.BROWSER_TOOL["name"]: browser.handle_tool, dev.DEV_TOOL["name"]: dev.handle_tool}
+    handlers = {browser.BROWSER_TOOL["name"]: browser.handle_tool, dev.DEV_TOOL["name"]: dev.handle_tool,
+                local_ai.LOCAL_TOOL["name"]: local_ai.handle_tool}
 
     said, after_tool = False, False
     tool_rounds = 0
@@ -223,13 +235,16 @@ async def stream_reply(context: PromptContext, messages: list[dict]) -> AsyncIte
         # Vòng tìm kiếm phía server chạy quá lâu thì API dừng giữa chừng: gửi lại để làm tiếp.
         if final.stop_reason == "pause_turn":
             continue
-        if final.stop_reason != "tool_use" or tool_rounds >= MAX_TOOL_ROUNDS:
+        # Không dựa vào stop_reason: API có lúc trả end_turn mà vẫn kèm khối tool_use (đo 2/6 lượt giao việc
+        # cho Coco), bỏ qua là Gừng nói "Gừng làm đây" mà việc không được giao.
+        calls = [b for b in final.content if b.type == "tool_use"]
+        if not calls or tool_rounds >= MAX_TOOL_ROUNDS:
             break
+        if final.stop_reason != "tool_use":
+            log.info("Claude dừng (%s) nhưng có %d lần gọi tool, vẫn chạy", final.stop_reason, len(calls))
         tool_rounds += 1
         results, all_ok = [], True
-        for b in final.content:
-            if b.type != "tool_use":
-                continue
+        for b in calls:
             handler = handlers.get(b.name)
             if handler and context.user_id and context.conversation_id:
                 ok, out = await handler(context.user_id, context.conversation_id, b.input)
