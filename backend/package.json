@@ -1,0 +1,42 @@
+{
+  "name": "ginger-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --watch src/main.ts",
+    "agent": "node src/agent.ts dev",
+    "browser": "node src/browser.ts",
+    "dev-worker": "node src/dev.ts",
+    "local": "node src/local_ai.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "@livekit/agents": "^1.11.0",
+    "@livekit/agents-plugin-krisp": "^1.11.0",
+    "@livekit/agents-plugin-silero": "^1.11.0",
+    "@livekit/agents-plugin-soniox": "^1.11.0",
+    "@livekit/rtc-node": "^1.2.3",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@mozilla/readability": "^0.6.0",
+    "fastify": "^5.12.8",
+    "jsdom": "^31.0.1",
+    "livekit-server-sdk": "^2.20.1",
+    "mpg123-decoder": "^1.0.3",
+    "pg": "^8.23.1",
+    "pgvector": "^0.3.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.0.2"
+  }
+}

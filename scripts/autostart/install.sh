@@ -11,16 +11,21 @@
 #
 # Lệnh hằng ngày:
 #   systemctl --user status ginger-backend ginger-agent ginger-browser ginger-dev ginger-local
-#   systemctl --user restart ginger-agent      # sau khi sửa agent.py (agent không tự nạp lại)
-#   systemctl --user restart ginger-browser    # sau khi sửa browser.py
-#   systemctl --user restart ginger-dev        # sau khi sửa dev.py
-#   systemctl --user restart ginger-local      # sau khi sửa local_ai.py
+#   systemctl --user restart ginger-agent      # sau khi sửa agent.ts (agent không tự nạp lại)
+#   systemctl --user restart ginger-browser    # sau khi sửa browser.ts
+#   systemctl --user restart ginger-dev        # sau khi sửa dev.ts
+#   systemctl --user restart ginger-local      # sau khi sửa local_ai.ts
 #   journalctl --user -u ginger-agent -f       # xem log
 #   systemctl --user stop ginger-backend ginger-agent   # muốn tự chạy tay trong terminal
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 be="$repo/backend"
-[ -x "$be/.venv/bin/uvicorn" ] || { echo "Chưa có $be/.venv" >&2; exit 1; }
+[ -d "$be/node_modules" ] || { echo "Chưa cài gói: cd backend && npm install" >&2; exit 1; }
+# systemd không có PATH của fnm: dùng alias default của fnm (đổi bản Node bằng fnm default thì không phải cài lại),
+# không có fnm thì lấy node đang dùng.
+node="$HOME/.local/share/fnm/aliases/default/bin/node"
+[ -x "$node" ] || node=$(command -v node)
+"$node" -e 'process.exit(+process.versions.node.split(".")[0] >= 24 ? 0 : 1)' || { echo "Cần Node >= 24" >&2; exit 1; }
 [ -f "$be/.env" ] || { echo "Chưa có $be/.env" >&2; exit 1; }
 
 # 1. Dịch vụ systemd của user (ghi đường dẫn thật vào ~/.config, không nằm trong repo).
@@ -28,11 +33,11 @@ units="$HOME/.config/systemd/user"
 mkdir -p "$units"
 cat > "$units/ginger-backend.service" <<EOF
 [Unit]
-Description=Ginger backend (FastAPI, cổng 8000)
+Description=Ginger backend (Fastify, cổng 8000)
 
 [Service]
 WorkingDirectory=$be
-ExecStart=$be/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+ExecStart=$node --watch src/main.ts
 Restart=always
 RestartSec=5
 
@@ -45,7 +50,7 @@ Description=Ginger agent (LiveKit)
 
 [Service]
 WorkingDirectory=$be
-ExecStart=/bin/bash -c 'set -a && . ./.env && set +a && exec .venv/bin/python -m app.agent dev'
+ExecStart=$node src/agent.ts dev
 Restart=always
 RestartSec=5
 
@@ -54,11 +59,11 @@ WantedBy=default.target
 EOF
 cat > "$units/ginger-browser.service" <<EOF
 [Unit]
-Description=Ginger worker trình duyệt (Gừng thao tác web, app/browser.py)
+Description=Ginger worker trình duyệt (Gừng thao tác web, src/browser.ts)
 
 [Service]
 WorkingDirectory=$be
-ExecStart=$be/.venv/bin/python -m app.browser
+ExecStart=$node src/browser.ts
 Restart=always
 RestartSec=5
 
@@ -67,11 +72,11 @@ WantedBy=default.target
 EOF
 cat > "$units/ginger-dev.service" <<EOF
 [Unit]
-Description=Ginger worker sửa mã nguồn (Gừng tự sửa code bằng Claude Code, app/dev.py)
+Description=Ginger worker sửa mã nguồn (Gừng tự sửa code bằng Claude Code, src/dev.ts)
 
 [Service]
 WorkingDirectory=$be
-ExecStart=$be/.venv/bin/python -m app.dev
+ExecStart=$node src/dev.ts
 Restart=always
 RestartSec=5
 
@@ -80,11 +85,11 @@ WantedBy=default.target
 EOF
 cat > "$units/ginger-local.service" <<EOF
 [Unit]
-Description=Ginger worker AI trên máy (Qwen qua Ollama, app/local_ai.py)
+Description=Ginger worker AI trên máy (Qwen qua Ollama, src/local_ai.ts)
 
 [Service]
 WorkingDirectory=$be
-ExecStart=$be/.venv/bin/python -m app.local_ai
+ExecStart=$node src/local_ai.ts
 Restart=always
 RestartSec=5
 

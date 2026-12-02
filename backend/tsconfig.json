@@ -1,0 +1,17 @@
+{
+  // Node 24 chạy thẳng file .ts (bỏ kiểu lúc nạp, không cần build). tsc chỉ để kiểm tra kiểu: `npx tsc`.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    // Chỉ cú pháp Node bỏ được khi chạy (không enum, không namespace, không parameter property).
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

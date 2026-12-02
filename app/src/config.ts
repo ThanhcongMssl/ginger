@@ -4,7 +4,7 @@
  * - Bản preview/App Store (JS đóng gói trên EAS): API_URL lấy từ biến môi trường của EAS;
  *   token không đóng gói vào app, anh nhập một lần (TokenGate), lưu trong Keychain.
  *
- * Mã thiết bị (tài khoản, xem backend/app/accounts.py): UUID ngẫu nhiên sinh lần đầu mở app,
+ * Mã thiết bị (tài khoản, xem backend/src/accounts.ts): UUID ngẫu nhiên sinh lần đầu mở app,
  * lưu Keychain. app.json khai báo nhóm Keychain chung `si.moca.troly.shared` cho cả Ginger và
  * Ginger Dev; SecureStore không ghi access group nên item rơi vào nhóm đầu tiên (nhóm chung),
  * hai app trên cùng máy dùng chung một tài khoản. Gỡ app cài lại vẫn giữ (Keychain còn).

@@ -12,7 +12,7 @@ services:
       - "127.0.0.1:5432:5432"  # không mở ra mạng LAN
     volumes:
       - pgdata:/var/lib/postgresql/data
-  # Trình duyệt cho Gừng thao tác (app/browser.py nối vào qua MCP). Chạy trong container riêng:
+  # Trình duyệt cho Gừng thao tác (src/browser.ts nối vào qua MCP). Chạy trong container riêng:
   # không thấy repo, .env hay file trên máy; profile chỉ nằm trong RAM (--isolated), mỗi việc một
   # phiên trình duyệt mới. Không có xác thực nên chỉ mở cổng trên 127.0.0.1.
   browser:
@@ -35,7 +35,7 @@ services:
       - --timeout-navigation=30000
     ports:
       - "127.0.0.1:8931:8931"
-  # AI mã nguồn mở chạy trên máy (app/local_ai.py): đọc, tóm tắt, trích thông tin trang web cho việc không
+  # AI mã nguồn mở chạy trên máy (src/local_ai.ts): đọc, tóm tắt, trích thông tin trang web cho việc không
   # gấp. GPU chỉ 4 GB (Windows giữ ~1,3 GB) nên chỉ vừa model ~1,7B. Không có xác thực: chỉ mở 127.0.0.1.
   ollama:
     image: ollama/ollama:0.40.16

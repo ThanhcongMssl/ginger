@@ -6,7 +6,7 @@ assistant calls itself "Gừng" (Vietnamese for ginger).
 
 ```
 ginger/
-├── backend/   FastAPI + Postgres/pgvector, LiveKit voice agent
+├── backend/   Fastify (Node.js, TypeScript) + Postgres/pgvector, LiveKit voice agent
 ├── app/       Expo (SDK 58, React Native, TypeScript), iOS + web
 └── docs/      Notes (latency breakdown: docs/do-tre.md)
 ```
@@ -25,7 +25,7 @@ would cost more and make memory harder to control.
 | Real-time audio | LiveKit Cloud (WebRTC with echo cancellation; optional Krisp voice isolation) |
 
 Voice flow on native and web: the app joins a LiveKit room → the `ginger` agent
-(`backend/app/agent.py`) transcribes speech, calls Claude with memory and speaks the reply.
+(`backend/src/agent.ts`) transcribes speech, calls Claude with memory and speaks the reply.
 You can interrupt Ginger mid-sentence just by talking. Turns end on Soniox endpoint detection.
 
 The app never holds provider API keys. It calls the backend with a self-chosen `APP_TOKEN` and a
@@ -38,9 +38,8 @@ scoped to that account.
 cd backend
 docker compose up -d                 # Postgres with pgvector on port 5432
 cp .env.example .env                 # fill in the API keys and APP_TOKEN
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+npm install                          # Node 24+ (runs .ts directly, no build step)
+npm start                            # Fastify on port 8000, restarts on file changes
 ```
 
 The schema is created on startup. Health check: `curl localhost:8000/health`.
@@ -50,14 +49,14 @@ The schema is created on startup. Health check: `curl localhost:8000/health`.
 - `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `SONIOX_API_KEY`
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (create a project on
   [LiveKit Cloud](https://cloud.livekit.io))
-- `APP_TOKEN`: a long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+- `APP_TOKEN`: a long random string, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
 
-The LiveKit voice agent runs as a separate process next to uvicorn. It does not auto-reload, so
+The LiveKit voice agent runs as a separate process next to the backend. It does not auto-reload, so
 restart it after changing its code:
 
 ```bash
-python -m app.agent download-files   # first time only: downloads the VAD model
-python -m app.agent dev
+npm run agent
+npm run check                        # type check (tsc)
 ```
 
 ### Exposing the backend to a phone
