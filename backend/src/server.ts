@@ -7,8 +7,12 @@ import { randomUUID } from 'node:crypto';
 import { addMessage, getMessages } from './conversation.ts'
 import { checkToken, getBearerToken } from './utils.ts';
 
+import { init as initDb, pool } from './db.ts';
+
 const appToken = process.env.APP_TOKEN;
 if (!appToken) throw new Error('Missing APP_TOKEN env');
+
+await initDb();
 
 const fastify = Fastify({
   logger: true,
@@ -30,6 +34,7 @@ const client = new Anthropic();
 
 
 fastify.decorateRequest('deviceId', null);
+fastify.decorateRequest('userId', null);
 
 fastify.register(async (scope) => {
   scope.addHook('onRequest', async (request, reply) => {
@@ -44,11 +49,50 @@ fastify.register(async (scope) => {
     if (!success) {
       return reply.code(400).send({ error: 'invalid device id' });
     }
+
+    const { rows } = await pool.query<{ user_id: string }>(
+      'SELECT user_id FROM devices WHERE id = $1',
+      [data]
+    )
+
+    if (!rows.length) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const { rows } = await client.query<{ id: string }>(
+          'INSERT INTO users DEFAULT VALUES RETURNING id'
+        );
+        const { id } = rows[0];
+        const { rows: deviceRows } = await client.query<{ user_id: string }>(
+          'INSERT INTO devices (id, user_id) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING RETURNING user_id',
+          [data, id]
+        );
+        if (!deviceRows.length) {
+          await client.query('ROLLBACK');
+          const { rows } = await pool.query<{ user_id: string }>(
+            'SELECT user_id FROM devices WHERE id = $1',
+            [data]
+          )
+          request.userId = rows[0].user_id;
+        } else {
+          await client.query('COMMIT');
+          request.userId = id;
+        }
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    } else {
+      request.userId = rows[0].user_id;
+    }
+
     request.deviceId = data;
   })
 
   scope.get('/me', async (request) => {
-    return { device_id : request.deviceId }
+    return { device_id : request.deviceId, user_id: request.userId }
   })
 
   scope.post('/chat', async(request, reply) => {
