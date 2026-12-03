@@ -2,9 +2,8 @@ import Fastify from "fastify";
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
 import { Readable } from 'node:stream';
-import { randomUUID } from 'node:crypto';
 
-import { addMessage, getMessages } from './conversation.ts'
+import { addMessage, getMessages, isOwner } from './conversation.ts'
 import { checkToken, getBearerToken } from './utils.ts';
 
 import { init as initDb, pool } from './db.ts';
@@ -95,7 +94,24 @@ fastify.register(async (scope) => {
     return { device_id : request.deviceId, user_id: request.userId }
   })
 
-  scope.post('/chat', async(request, reply) => {
+  scope.get('/conversations/:id/messages', async (request, reply) => {
+    const { success, data } = z.object({ id: z.uuid() }).safeParse(request.params);
+    if (!success) {
+      return reply.code(400).send({ error: 'invalid conversation id' });
+    }
+    if(!await isOwner(request.userId, data.id)) {
+      return reply.code(404).send({ error: 'not found' })
+    }
+    const messages = await getMessages(data.id);
+    return messages;
+  })
+
+  scope.delete('/conversations', async (request, reply) => {
+    await pool.query('DELETE FROM conversations WHERE user_id = $1', [request.userId]);
+    return reply.code(204).send();
+  })
+
+  scope.post('/chat', async (request, reply) => {
     const { success, data } = z.object({
       message: z.string().min(1),
       conversation_id: z.uuid().nullish()
@@ -105,16 +121,24 @@ fastify.register(async (scope) => {
       return reply.code(400).send({ error: 'invalid body' })
     }
 
-    const conversationId = data.conversation_id || randomUUID();
+    let conversationId = data.conversation_id;
+    if (!conversationId) {
+      const { rows } = await pool.query<{ id: string }>('INSERT INTO conversations (user_id) VALUES ($1) RETURNING id', [request.userId]);
+      conversationId = rows[0].id;
+    } else {
+      if(!await isOwner(request.userId, conversationId)) {
+        return reply.code(404).send({ error: 'not found' })
+      }
+    }
 
-    addMessage(conversationId, { role: 'user', content: data.message });
+    await addMessage(conversationId, { role: 'user', content: data.message });
 
     const stream = client.messages.stream({
       model: 'claude-haiku-5-5',
       max_tokens: 4096,
       thinking: { type: 'disabled' },
       system: 'Trợ lý tên Gừng, trả lời ngắn gọn theo văn nói, không dùng markdown.',
-      messages: getMessages(conversationId)
+      messages: await getMessages(conversationId)
     });
 
     const body = Readable.from(
@@ -129,7 +153,7 @@ fastify.register(async (scope) => {
           }
         }
         finally {
-          if (full !== '') addMessage(conversationId, { role: 'assistant', content: full })
+          if (full !== '') await addMessage(conversationId, { role: 'assistant', content: full })
         }
       })()
     );
