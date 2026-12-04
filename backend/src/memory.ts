@@ -8,12 +8,35 @@ export const addMemory = async (userId: string, content: string, embedding: stri
 }
 
 export const findMemory = async (userId: string, embedding: string) => {
-  const { rows } = await pool.query<{ content: string; similarity: number }>(
-      `SELECT content, 1 - (embedding <=> $2) AS similarity
+  // id là bigint: pg trả về dạng chuỗi (xem bước 4).
+  const { rows } = await pool.query<{ id: string; content: string; similarity: number }>(
+      `SELECT id, content, 1 - (embedding <=> $2) AS similarity
        FROM memories WHERE user_id = $1 
        ORDER BY embedding <=> $2 LIMIT 8
       `,
       [userId, embedding]
   )
   return rows;
+}
+
+// Hai ký ức giống nhau từ mức này trở lên thì coi là cùng một điều: ghi đè bản cũ.
+// Đo thật: "mèo Dừa sinh 2023" với "bé Dừa sinh 2022" ≈ 0,915.
+const DUPLICATE_THRESHOLD = 0.88;
+
+export const saveFacts = async (userId: string, facts: string[], embeddingFacts: number[][]) => {
+  // Chạy lần lượt, không song song: nếu hai sự thật trong cùng một lượt trùng nhau,
+  // sự thật sau phải thấy được sự thật trước vừa lưu.
+  for (const [i, content] of facts.entries()) {
+    const embedding = JSON.stringify(embeddingFacts[i]);
+    const [closest] = await findMemory(userId, embedding);
+
+    if (closest && closest.similarity >= DUPLICATE_THRESHOLD) {
+      await pool.query(
+        'UPDATE memories SET content = $2, embedding = $3, updated_at = now() WHERE id = $1',
+        [closest.id, content, embedding]
+      );
+    } else {
+      await addMemory(userId, content, embedding);
+    }
+  }
 }

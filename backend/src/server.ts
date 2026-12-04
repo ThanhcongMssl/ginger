@@ -3,10 +3,13 @@ import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
 import { Readable } from 'node:stream';
 
+import { createChatStream, extractFacts } from "./anthropic.ts";
 import { addMessage, getMessages, isOwner } from './conversation.ts'
 import { checkToken, getBearerToken } from './utils.ts';
+import { saveFacts } from './memory.ts';
 
 import { init as initDb, pool } from './db.ts';
+import { embed } from "./embed.ts";
 
 const appToken = process.env.APP_TOKEN;
 if (!appToken) throw new Error('Missing APP_TOKEN env');
@@ -29,11 +32,8 @@ fastify.get('/health', async () => {
   return { ok: true }
 });
 
-const client = new Anthropic();
-
-
-fastify.decorateRequest('deviceId', null);
-fastify.decorateRequest('userId', null);
+fastify.decorateRequest('deviceId', '');
+fastify.decorateRequest('userId', '');
 
 fastify.register(async (scope) => {
   scope.addHook('onRequest', async (request, reply) => {
@@ -139,7 +139,7 @@ fastify.register(async (scope) => {
       ...history.slice(0, -1),
       {
         ...last, 
-        content: ` Bây giờ là ${new Date().toLocaleString('vi-VN')}.\n${last.content}` 
+        content: `Bây giờ là ${new Date().toLocaleString('vi-VN')}.\n${last.content}` 
       }
     ];
 
@@ -151,13 +151,15 @@ fastify.register(async (scope) => {
       };
     }
 
-    const stream = client.messages.stream({
-      model: 'claude-haiku-5-5',
-      max_tokens: 4096,
-      thinking: { type: 'disabled' },
-      system: `Trợ lý tên Gừng, trả lời ngắn gọn theo văn nói, không dùng markdown.`,
-      messages: messages
-    });
+    const stream = createChatStream(messages);
+
+    const rememberTurn = async (assistantReply: string) => {
+      const facts = await extractFacts(data.message, assistantReply);
+      if (facts.length > 0) {
+        const embeddingFacts = await embed(facts, 'document');
+        await saveFacts(request.userId, facts, embeddingFacts);
+      }
+    }
 
     const body = Readable.from(
       (async function* () {
@@ -176,7 +178,12 @@ fastify.register(async (scope) => {
           request.log.info(`Claude usage - output: ${usage.output_tokens}`);
         }
         finally {
-          if (full !== '') await addMessage(conversationId, { role: 'assistant', content: full })
+          if (full !== '') {
+            await addMessage(conversationId, { role: 'assistant', content: full })
+            rememberTurn(full).catch(error => {
+              request.log.error({ err: error }, 'Lỗi lưu ký ức')
+            })
+          }
         }
       })()
     );
