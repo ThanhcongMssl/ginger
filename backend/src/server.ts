@@ -6,10 +6,24 @@ import { Readable } from 'node:stream';
 import { createChatStream, extractFacts } from "./anthropic.ts";
 import { addMessage, getMessages, isOwner } from './conversation.ts'
 import { checkToken, getBearerToken } from './utils.ts';
-import { saveFacts } from './memory.ts';
+import { findRelevantMemories, saveFacts } from './memory.ts';
 
 import { init as initDb, pool } from './db.ts';
 import { embed } from "./embed.ts";
+
+// Khối <ngữ_cảnh> gắn vào tin mới nhất: giờ hiện tại (giờ Việt Nam) và ký ức liên quan.
+// Chưa có ký ức thì bỏ hẳn phần ký ức, không để danh sách rỗng.
+const buildContext = (memories: string[]) => {
+  const now = new Date().toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric',
+  });
+  const lines = [`Bây giờ là ${now}.`];
+  if (memories.length > 0) {
+    lines.push('Những điều Gừng biết về người dùng:', ...memories.map(m => `- ${m}`));
+  }
+  return `<ngữ_cảnh>\n${lines.join('\n')}\n</ngữ_cảnh>`;
+}
 
 const appToken = process.env.APP_TOKEN;
 if (!appToken) throw new Error('Missing APP_TOKEN env');
@@ -133,13 +147,24 @@ fastify.register(async (scope) => {
 
     await addMessage(conversationId, { role: 'user', content: data.message });
 
+    // Ký ức liên quan tới câu hỏi. Gọi Voyage nằm ngay trước Claude nên đo thời gian.
+    // Voyage lỗi thì vẫn trả lời, chỉ là không có ký ức (không để lỗi phụ làm hỏng cả lượt).
+    const memoryStart = performance.now();
+    const memories = await findRelevantMemories(request.userId, data.message).catch(err => {
+      request.log.error({ err }, 'Lỗi tìm ký ức');
+      return [];
+    });
+    request.log.info(`Tìm ký ức: ${memories.length} ký ức, ${Math.round(performance.now() - memoryStart)} ms`);
+
     const history = await getMessages(conversationId);
     const last = history[history.length - 1];
+    // Ngữ cảnh đổi theo từng lượt (giờ, ký ức) nên chỉ gắn vào tin cuối, sau mốc cache,
+    // và không lưu vào DB.
     let messages: Anthropic.MessageParam[] = [
       ...history.slice(0, -1),
       {
-        ...last, 
-        content: `Bây giờ là ${new Date().toLocaleString('vi-VN')}.\n${last.content}` 
+        ...last,
+        content: `${buildContext(memories)}\n${last.content}`
       }
     ];
 

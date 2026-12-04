@@ -1,4 +1,5 @@
 import { pool } from './db.ts';
+import { embed } from './embed.ts';
 
 export const addMemory = async (userId: string, content: string, embedding: string) => {
   await pool.query(
@@ -17,6 +18,15 @@ export const findMemory = async (userId: string, embedding: string) => {
       [userId, embedding]
   )
   return rows;
+}
+
+// Ký ức liên quan tới câu hỏi: embed câu hỏi (query) rồi lấy tối đa 8 ký ức gần nhất.
+// Không lọc theo ngưỡng similarity: đo ở 5a thấy câu không liên quan vẫn có thể cao hơn câu đúng ý,
+// nên cứ đưa top 8 và để Claude tự bỏ qua ký ức không liên quan.
+export const findRelevantMemories = async (userId: string, question: string): Promise<string[]> => {
+  const [vector] = await embed([question], 'query');
+  const rows = await findMemory(userId, JSON.stringify(vector));
+  return rows.map(row => row.content);
 }
 
 // Hai ký ức giống nhau từ mức này trở lên thì coi là cùng một điều: ghi đè bản cũ.
