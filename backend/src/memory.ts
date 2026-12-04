@@ -50,3 +50,25 @@ export const saveFacts = async (userId: string, facts: string[], embeddingFacts:
     }
   }
 }
+
+// ---- Cho màn hình "Ký ức của Gừng" trong app ----
+
+// App khai báo id là number. Cột id là bigint nên pg trả chuỗi; đổi sang number ở đây
+// (an toàn tới 2^53, thừa sức cho số ký ức).
+export const listMemories = async (userId: string) => {
+  const { rows } = await pool.query<{ id: string; content: string; updated_at: Date }>(
+    'SELECT id, content, updated_at FROM memories WHERE user_id = $1 ORDER BY updated_at DESC',
+    [userId]
+  );
+  return rows.map(row => ({ ...row, id: Number(row.id) }));
+}
+
+// Lọc theo cả user_id: ký ức của người khác thì coi như không có. Trả về có xoá được dòng nào không.
+export const deleteMemory = async (userId: string, id: number) => {
+  const { rowCount } = await pool.query('DELETE FROM memories WHERE id = $1 AND user_id = $2', [id, userId]);
+  return rowCount === 1;
+}
+
+export const deleteAllMemories = async (userId: string) => {
+  await pool.query('DELETE FROM memories WHERE user_id = $1', [userId]);
+}

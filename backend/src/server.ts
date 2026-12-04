@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { createChatStream, extractFacts } from "./anthropic.ts";
 import { addMessage, getMessages, isOwner } from './conversation.ts'
 import { checkToken, getBearerToken } from './utils.ts';
-import { findRelevantMemories, saveFacts } from './memory.ts';
+import { deleteAllMemories, deleteMemory, findRelevantMemories, listMemories, saveFacts } from './memory.ts';
 
 import { init as initDb, pool } from './db.ts';
 import { embed } from "./embed.ts";
@@ -123,6 +123,37 @@ fastify.register(async (scope) => {
   scope.delete('/conversations', async (request, reply) => {
     await pool.query('DELETE FROM conversations WHERE user_id = $1', [request.userId]);
     return reply.code(204).send();
+  })
+
+  scope.get('/memories', async (request) => {
+    return listMemories(request.userId);
+  })
+
+  scope.delete('/memories/:id', async (request, reply) => {
+    // Tham số trên URL luôn là chuỗi: coerce đổi "12" thành 12, "abc" thì không qua.
+    const { success, data } = z.object({ id: z.coerce.number().int().positive() }).safeParse(request.params);
+    if (!success) {
+      return reply.code(400).send({ error: 'invalid memory id' });
+    }
+    if (!await deleteMemory(request.userId, data.id)) {
+      return reply.code(404).send({ error: 'not found' });
+    }
+    return reply.code(204).send();
+  })
+
+  scope.delete('/memories', async (request, reply) => {
+    await deleteAllMemories(request.userId);
+    return reply.code(204).send();
+  })
+
+  // Màn Cài đặt hiện số ký ức và số cuộc trò chuyện.
+  scope.get('/data/stats', async (request) => {
+    const { rows } = await pool.query<{ memories: number; conversations: number }>(
+      `SELECT (SELECT count(*) FROM memories WHERE user_id = $1)::int AS memories,
+              (SELECT count(*) FROM conversations WHERE user_id = $1)::int AS conversations`,
+      [request.userId]
+    );
+    return rows[0];
   })
 
   scope.post('/chat', async (request, reply) => {
