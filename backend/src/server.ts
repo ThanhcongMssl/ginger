@@ -133,12 +133,30 @@ fastify.register(async (scope) => {
 
     await addMessage(conversationId, { role: 'user', content: data.message });
 
+    const history = await getMessages(conversationId);
+    const last = history[history.length - 1];
+    let messages: Anthropic.MessageParam[] = [
+      ...history.slice(0, -1),
+      {
+        ...last, 
+        content: ` Bây giờ là ${new Date().toLocaleString('vi-VN')}.\n${last.content}` 
+      }
+    ];
+
+    if (history.length >= 2) {
+      const semiLast = history[history.length - 2];
+      messages[messages.length - 2] = { 
+        ...semiLast,
+        content: [{ type: 'text', text: semiLast.content, cache_control: { type: 'ephemeral' }}],
+      };
+    }
+
     const stream = client.messages.stream({
       model: 'claude-haiku-5-5',
       max_tokens: 4096,
       thinking: { type: 'disabled' },
-      system: 'Trợ lý tên Gừng, trả lời ngắn gọn theo văn nói, không dùng markdown.',
-      messages: await getMessages(conversationId)
+      system: `Trợ lý tên Gừng, trả lời ngắn gọn theo văn nói, không dùng markdown.`,
+      messages: messages
     });
 
     const body = Readable.from(
@@ -151,6 +169,11 @@ fastify.register(async (scope) => {
               yield event.delta.text;
             }
           }
+          const { usage } = await stream.finalMessage();
+          request.log.info(`Claude usage - phần input không dùng cache: ${usage.input_tokens}`);
+          request.log.info(`Claude usage - phần vừa ghi vào cache: ${usage.cache_creation_input_tokens}`);
+          request.log.info(`Claude usage - phần đọc lại từ cache: ${usage.cache_read_input_tokens}`);
+          request.log.info(`Claude usage - output: ${usage.output_tokens}`);
         }
         finally {
           if (full !== '') await addMessage(conversationId, { role: 'assistant', content: full })
